@@ -1,10 +1,7 @@
 {
   "name": "webgyb",
-  "version": "1.2.7",
-<<<<<<< HEAD
-=======
+  "version": "1.2.8",
   "license": "MIT",
->>>>>>> origin/main
   "description": "A modern web interface for viewing Gmail backups created by Got-Your-Back (GYB)",
   "type": "module",
   "engines": {
