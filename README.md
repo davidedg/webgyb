@@ -218,6 +218,10 @@ If you find WebGYB useful, please consider supporting it:
 
 [![Sponsor](https://img.shields.io/static/v1?label=Sponsor&message=%E2%9D%A4&logo=GitHub&color=ff69b4)](https://github.com/sponsors/davidedg) <a href="https://www.buymeacoffee.com/davidedg" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-violet.png" alt="Buy Me A Coffee" style="height: 20px !important;width: 72px !important;"></a>
 
+## License
+
+Released under the [MIT License](LICENSE).
+
 ---
 
 <div align="center">
