@@ -71,6 +71,15 @@ const messages = [
         }
     },
     {
+        // Each part must use its own charset; the one named in the body text is a decoy
+        name: 'two-8bit-charsets',
+        eml: fixture('two-8bit-charsets'),
+        expected: {
+            text: 'Grüße aus Köln\ncharset=KOI8-R\nZażółć',
+            originalLines: ['Grüße aus Köln', 'Zażółć']
+        }
+    },
+    {
         name: 'nested-html',
         eml: nestedEml,
         expected: { subject: 'Nested', html: nestedHtml }
