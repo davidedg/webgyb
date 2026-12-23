@@ -29,5 +29,8 @@
     "@types/node": "^24.19.5",
     "svelte-check": "^4.8.1",
     "typescript": "^6.0.3"
+  },
+  "overrides": {
+    "domutils": "^4.1.2"
   }
 }
