@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { DatabaseManager } from '../../../lib/database';
-import { parseEml, getEmlPath } from '../../../lib/email-parser';
+import { parseEml, decodeEmlSource, getEmlPath } from '../../../lib/email-parser';
 import fs from 'fs';
 
 export const GET: APIRoute = async ({ params }) => {
@@ -58,7 +58,7 @@ export const GET: APIRoute = async ({ params }) => {
                         labels: message.labels,
                         uid: message.uid
                     },
-                    original: emlContent.toString('utf8')
+                    original: decodeEmlSource(emlContent)
                 }), {
                     status: 200,
                     headers: {

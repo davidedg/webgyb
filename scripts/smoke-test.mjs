@@ -59,7 +59,16 @@ const messages = [
         // Raw 8-bit body: lost if the file is decoded as UTF-8 before parsing
         name: 'latin1-8bit',
         eml: fixture('latin1-8bit'),
-        expected: { text: 'Grüße aus Köln' }
+        expected: { text: 'Grüße aus Köln', original: fixture('latin1-8bit').toString('latin1').trim() }
+    },
+    {
+        // UTF-8 and ISO-8859-2 parts in one message: both must be readable
+        name: 'mixed-charsets',
+        eml: fixture('mixed-charsets'),
+        expected: {
+            text: 'Perché €\nZażółć',
+            originalLines: ['Perché €', 'Zażółć']
+        }
     },
     {
         name: 'nested-html',
@@ -153,11 +162,13 @@ try {
         try {
             const response = await get(`/api/email/${name}`);
             checkEqual(`${name}: status`, response.status, 200);
-            const { email, error: actualError } = JSON.parse(response.body);
+            const { email, original, error: actualError } = JSON.parse(response.body);
             checkEqual(`${name}: error`, actualError, error);
             for (const [field, value] of Object.entries(expected)) {
                 const actual = field === 'attachments' ? email.attachments?.map(a => a.filename)
                     : field === 'subject' ? email.subject
+                    : field === 'original' ? original.trim()
+                    : field === 'originalLines' ? original.split('\r\n').filter(line => value.includes(line))
                     : email[field]?.trim();
                 checkEqual(`${name}: ${field}`, actual, value);
             }

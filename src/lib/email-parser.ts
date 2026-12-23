@@ -37,6 +37,41 @@ export async function parseEml(emlContent: Buffer): Promise<ParsedEmail> {
     };
 }
 
+// Source text for the "Original" view. A message has no single charset (each MIME
+// part declares its own), so decode line by line: valid UTF-8 stays as it is, the
+// other lines use the first non-UTF-8 charset declared in the message.
+export function decodeEmlSource(emlContent: Buffer): string {
+    const strictUtf8 = new TextDecoder('utf-8', { fatal: true });
+    try {
+        return strictUtf8.decode(emlContent);
+    } catch {
+        // Contains 8-bit text in another charset, or invalid bytes
+    }
+
+    // latin1 maps every byte to one character, so nothing is lost here
+    const raw = emlContent.toString('latin1');
+    let fallback = new TextDecoder('utf-8');
+    for (const [, charset] of raw.matchAll(/charset\s*=\s*["']?([\w.:-]+)/gi)) {
+        if (/^(utf-?8|us-ascii)$/i.test(charset)) continue;
+        try {
+            fallback = new TextDecoder(charset);
+            break;
+        } catch {
+            // Unknown charset name: try the next one
+        }
+    }
+
+    return raw.split('\n').map(line => {
+        if (!/[\x80-\xff]/.test(line)) return line;
+        const bytes = Buffer.from(line, 'latin1');
+        try {
+            return strictUtf8.decode(bytes);
+        } catch {
+            return fallback.decode(bytes);
+        }
+    }).join('\n');
+}
+
 export function getEmlPath(messageFilename: string): string {
     const db = DatabaseManager.getInstance();
     const currentAccount = db.getCurrentAccount();
