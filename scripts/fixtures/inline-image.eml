@@ -1,0 +1,20 @@
+From: Sender <sender@example.org>
+To: smoke@example.com
+Subject: Inline image
+Date: Mon, 05 Jan 2026 10:00:00 +0000
+Message-ID: <inline-image@example.org>
+MIME-Version: 1.0
+Content-Type: multipart/related; boundary=XYZ
+
+--XYZ
+Content-Type: text/html; charset=utf-8
+
+<p>Logo: <img src="cid:logo@example.org"></p>
+--XYZ
+Content-Type: image/png; name=logo.png
+Content-ID: <logo@example.org>
+Content-Disposition: inline; filename=logo.png
+Content-Transfer-Encoding: base64
+
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==
+--XYZ--

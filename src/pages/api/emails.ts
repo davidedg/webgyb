@@ -57,7 +57,7 @@ export const GET: APIRoute = async ({ url }) => {
                 const emlPath = getEmlPath(email.message_filename);
                 const fileHandle = await fs.promises.open(emlPath, 'r'); // open in read-only mode
                 try {
-                    const emlContent = await fileHandle.readFile('utf8');
+                    const emlContent = await fileHandle.readFile();
                     const parsed = await parseEml(emlContent);
                     return {
                         ...email,

@@ -1,0 +1,26 @@
+From: Sender <sender@example.org>
+To: smoke@example.com
+Subject: =?ISO-8859-1?Q?Caf=E9?=
+Date: Mon, 05 Jan 2026 10:00:00 +0000
+Message-ID: <attachment@example.org>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary=XYZ
+
+--XYZ
+Content-Type: text/plain; charset=ISO-8859-1
+Content-Transfer-Encoding: quoted-printable
+
+Gr=FC=DFe aus K=F6ln
+--XYZ
+Content-Type: text/plain; name=report.txt
+Content-Disposition: attachment; filename=report.txt
+Content-Transfer-Encoding: base64
+
+YXR0YWNobWVudCBwYXlsb2Fk
+--XYZ
+Content-Type: application/pdf
+Content-Disposition: attachment; filename*=UTF-8''perch%C3%A9%20%E2%82%AC.pdf
+Content-Transfer-Encoding: base64
+
+JVBERg==
+--XYZ--

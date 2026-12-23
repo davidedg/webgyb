@@ -1,0 +1,2 @@
+# Sample messages: keep CRLF line endings and 8-bit charsets byte for byte
+*.eml -text

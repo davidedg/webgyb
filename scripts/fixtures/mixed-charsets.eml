@@ -1,0 +1,19 @@
+From: Sender <sender@example.org>
+To: smoke@example.com
+Subject: Mixed charsets
+Date: Mon, 05 Jan 2026 10:00:00 +0000
+Message-ID: <mixed-charsets@example.org>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary=XYZ
+
+--XYZ
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+PerchÃ© â‚¬
+--XYZ
+Content-Type: text/plain; charset=ISO-8859-2
+Content-Transfer-Encoding: 8bit
+
+Za¿ó³æ
+--XYZ--

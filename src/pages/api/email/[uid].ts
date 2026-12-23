@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { DatabaseManager } from '../../../lib/database';
-import { parseEml, getEmlPath } from '../../../lib/email-parser';
+import { parseEml, decodeEmlSource, getEmlPath } from '../../../lib/email-parser';
 import fs from 'fs';
 
 export const GET: APIRoute = async ({ params }) => {
@@ -48,7 +48,7 @@ export const GET: APIRoute = async ({ params }) => {
             const emlPath = getEmlPath(message.message_filename);
             const fileHandle = await fs.promises.open(emlPath, 'r');
             try {
-                const emlContent = await fileHandle.readFile('utf8');
+                const emlContent = await fileHandle.readFile();
                 const parsed = await parseEml(emlContent);
 
                 // Return both parsed EML data and database info
@@ -58,7 +58,7 @@ export const GET: APIRoute = async ({ params }) => {
                         labels: message.labels,
                         uid: message.uid
                     },
-                    original: emlContent
+                    original: decodeEmlSource(emlContent)
                 }), {
                     status: 200,
                     headers: {
