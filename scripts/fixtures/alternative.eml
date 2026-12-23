@@ -1,0 +1,17 @@
+From: Sender <sender@example.org>
+To: smoke@example.com
+Subject: Text and HTML
+Date: Mon, 05 Jan 2026 10:00:00 +0000
+Message-ID: <alternative@example.org>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary=XYZ
+
+--XYZ
+Content-Type: text/plain; charset=utf-8
+
+Plain version
+--XYZ
+Content-Type: text/html; charset=utf-8
+
+<p>Rich <b>version</b></p>
+--XYZ--

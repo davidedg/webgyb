@@ -48,7 +48,7 @@ export const GET: APIRoute = async ({ params }) => {
             const emlPath = getEmlPath(message.message_filename);
             const fileHandle = await fs.promises.open(emlPath, 'r');
             try {
-                const emlContent = await fileHandle.readFile('utf8');
+                const emlContent = await fileHandle.readFile();
                 const parsed = await parseEml(emlContent);
 
                 // Return both parsed EML data and database info
@@ -58,7 +58,7 @@ export const GET: APIRoute = async ({ params }) => {
                         labels: message.labels,
                         uid: message.uid
                     },
-                    original: emlContent
+                    original: emlContent.toString('utf8')
                 }), {
                     status: 200,
                     headers: {

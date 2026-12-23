@@ -1,9 +1,9 @@
 // Smoke test for the production build: starts dist/server/entry.mjs against a
-// one-message GYB backup and checks the pages and API routes the UI relies on.
+// GYB backup made of the messages in scripts/fixtures and checks the pages and API routes the UI relies on.
 // CI runs it after deleting node_modules, to prove the bundled server
 // (see astro.config.mjs) does not depend on it. Uses Node built-ins only.
 import { spawn } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -11,35 +11,79 @@ import { DatabaseSync } from 'node:sqlite';
 const PORT = process.env.SMOKE_PORT || '4399';
 const BASE = `http://127.0.0.1:${PORT}`;
 
-// GYB backup with a single ISO-8859-1 message, to exercise mailparser's
-// charset decoding (iconv-lite) and its attachment handling
+const fixture = name => readFileSync(new URL(`./fixtures/${name}.eml`, import.meta.url));
+
+// Deeply nested HTML, which can stall or crash a parser: generated because of its size
+const NESTING = 20000;
+const nestedHtml = '<div>'.repeat(NESTING) + 'deep' + '</div>'.repeat(NESTING);
+const nestedEml = `Subject: Nested\r\nMIME-Version: 1.0\r\nContent-Type: text/html\r\n\r\n${nestedHtml}\r\n`;
+const PARSE_TIMEOUT_MS = 10000;
+
+// Each message is stored in the backup and fetched through /api/email/<name>.
+// "expected" holds exact values: mailparser swallows some conversion errors and
+// returns an empty text, so a 200 response alone proves nothing.
+const messages = [
+    {
+        // Quoted-printable ISO-8859-1, attachments with ASCII and non-ASCII names
+        name: 'attachment',
+        eml: fixture('attachment'),
+        expected: {
+            subject: 'Café',
+            text: 'Grüße aus Köln',
+            attachments: ['report.txt', 'perché €.pdf']
+        }
+    },
+    {
+        name: 'html-only',
+        eml: fixture('html-only'),
+        expected: {
+            subject: 'HTML only',
+            text: 'TITOLO\n\nCiao mondo & perché\n\n * uno\n * due\n\nlink [https://example.org]',
+            html: '<html><head><style>p{color:red}</style></head><body><h1>Titolo</h1><p>Ciao <b>mondo</b> &amp; perché</p><ul><li>uno</li><li>due</li></ul><a href="https://example.org">link</a></body></html>'
+        }
+    },
+    {
+        name: 'alternative',
+        eml: fixture('alternative'),
+        expected: { text: 'Plain version', html: '<p>Rich <b>version</b></p>' }
+    },
+    {
+        // The cid: reference must become a data: URI, or the image is not shown
+        name: 'inline-image',
+        eml: fixture('inline-image'),
+        expected: {
+            html: '<p>Logo: <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="></p>'
+        }
+    },
+    {
+        // Raw 8-bit body: lost if the file is decoded as UTF-8 before parsing
+        name: 'latin1-8bit',
+        eml: fixture('latin1-8bit'),
+        expected: { text: 'Grüße aus Köln' }
+    },
+    {
+        name: 'nested-html',
+        eml: nestedEml,
+        expected: { subject: 'Nested', html: nestedHtml }
+    },
+    {
+        // Not an email: must not take the server down
+        name: 'corrupt',
+        eml: Buffer.from([0x00, 0xff, 0xfe, 0x0d, 0x0a, 0x80, 0x00, 0xc3, 0x28]),
+        expected: { subject: '' }
+    },
+    {
+        // In the database but not on disk
+        name: 'missing',
+        eml: null,
+        expected: { subject: '(Subject not available)' },
+        error: 'EML file is missing or inaccessible'
+    }
+];
+
 const accountsDir = mkdtempSync(join(tmpdir(), 'webgyb-smoke-'));
 const accountDir = join(accountsDir, 'smoke');
 mkdirSync(join(accountDir, '2026', '01'), { recursive: true });
-const emlFilename = '2026/01/1.eml';
-writeFileSync(join(accountDir, emlFilename), [
-    'From: Sender <sender@example.org>',
-    'To: smoke@example.com',
-    'Subject: =?ISO-8859-1?Q?Caf=E9?=',
-    'Date: Mon, 05 Jan 2026 10:00:00 +0000',
-    'Message-ID: <smoke-1@example.org>',
-    'MIME-Version: 1.0',
-    'Content-Type: multipart/mixed; boundary=XYZ',
-    '',
-    '--XYZ',
-    'Content-Type: text/plain; charset=ISO-8859-1',
-    'Content-Transfer-Encoding: quoted-printable',
-    '',
-    'Gr=FC=DFe aus K=F6ln',
-    '--XYZ',
-    'Content-Type: text/plain; name=report.txt',
-    'Content-Disposition: attachment; filename=report.txt',
-    'Content-Transfer-Encoding: base64',
-    '',
-    Buffer.from('attachment payload').toString('base64'),
-    '--XYZ--',
-    ''
-].join('\r\n'));
 
 const db = new DatabaseSync(join(accountDir, 'msg-db.sqlite'));
 db.exec(`
@@ -49,10 +93,15 @@ db.exec(`
     CREATE TABLE labels (message_num INTEGER, label TEXT);
     CREATE TABLE uids (message_num INTEGER, uid TEXT PRIMARY KEY);
     INSERT INTO settings VALUES ('email_address', 'smoke@example.com'), ('db_version', '6');
-    INSERT INTO messages VALUES (1, '${emlFilename}', '2026-01-05 10:00:00', 'sender@example.org');
-    INSERT INTO labels VALUES (1, 'INBOX');
-    INSERT INTO uids VALUES (1, 'smoke-uid-1');
 `);
+messages.forEach(({ name, eml }, index) => {
+    const num = index + 1;
+    const filename = `2026/01/${name}.eml`;
+    if (eml !== null) writeFileSync(join(accountDir, filename), eml);
+    db.prepare('INSERT INTO messages VALUES (?, ?, ?, ?)').run(num, filename, '2026-01-05 10:00:00', 'sender@example.org');
+    db.prepare('INSERT INTO labels VALUES (?, ?)').run(num, 'INBOX');
+    db.prepare('INSERT INTO uids VALUES (?, ?)').run(num, name);
+});
 db.close();
 
 const server = spawn(process.execPath, ['dist/server/entry.mjs'], {
@@ -66,10 +115,19 @@ function check(name, condition) {
     if (!condition) failures.push(name);
 }
 
+function checkEqual(name, actual, expected) {
+    const equal = JSON.stringify(actual) === JSON.stringify(expected);
+    check(name, equal);
+    if (!equal) {
+        console.log(`       expected: ${JSON.stringify(expected)?.slice(0, 300)}`);
+        console.log(`       actual:   ${JSON.stringify(actual)?.slice(0, 300)}`);
+    }
+}
+
 async function get(path) {
-    const response = await fetch(BASE + path);
-    const body = await response.text();
-    return { status: response.status, body };
+    const response = await fetch(BASE + path, { signal: AbortSignal.timeout(PARSE_TIMEOUT_MS) });
+    const body = Buffer.from(await response.arrayBuffer());
+    return { status: response.status, body: body.toString('utf8'), bytes: body };
 }
 
 try {
@@ -87,17 +145,30 @@ try {
     check('GET /api/accounts lists the account', accounts.status === 200 && accounts.body.includes('smoke'));
 
     const emails = await get('/api/emails?label=INBOX');
-    check('GET /api/emails lists the message', emails.status === 200 && emails.body.includes('smoke-uid-1'));
+    const listed = emails.status === 200 ? JSON.parse(emails.body).emails : [];
+    checkEqual('GET /api/emails lists every message', listed.map(e => e.uid).sort(), messages.map(m => m.name).sort());
+    checkEqual('GET /api/emails decodes the subject', listed.find(e => e.uid === 'attachment')?.subject, 'Café');
 
-    const email = await get('/api/email/smoke-uid-1');
-    const parsed = email.status === 200 ? JSON.parse(email.body) : {};
-    const message = parsed.email ?? parsed;
-    check('GET /api/email decodes the ISO-8859-1 subject', message.subject === 'Café');
-    check('GET /api/email decodes the ISO-8859-1 body', message.text?.trim() === 'Grüße aus Köln');
-    check('GET /api/email lists the attachment', message.attachments?.[0]?.filename === 'report.txt');
+    for (const { name, expected, error } of messages) {
+        try {
+            const response = await get(`/api/email/${name}`);
+            checkEqual(`${name}: status`, response.status, 200);
+            const { email, error: actualError } = JSON.parse(response.body);
+            checkEqual(`${name}: error`, actualError, error);
+            for (const [field, value] of Object.entries(expected)) {
+                const actual = field === 'attachments' ? email.attachments?.map(a => a.filename)
+                    : field === 'subject' ? email.subject
+                    : email[field]?.trim();
+                checkEqual(`${name}: ${field}`, actual, value);
+            }
+        } catch (error) {
+            // Keep going: the other messages still tell what is broken
+            check(`${name}: ${error}`, false);
+        }
+    }
 
-    const download = await get('/api/email/smoke-uid-1/download');
-    check('GET /api/email/:uid/download returns the .eml', download.status === 200 && download.body.includes('Message-ID: <smoke-1@example.org>'));
+    const download = await get('/api/email/latin1-8bit/download');
+    check('GET /api/email/:uid/download returns the .eml unchanged', download.status === 200 && download.bytes.equals(fixture('latin1-8bit')));
 } catch (error) {
     failures.push(String(error));
     console.error(error);

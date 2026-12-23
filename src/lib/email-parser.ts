@@ -17,7 +17,9 @@ export interface ParsedEmail {
     }[];
 }
 
-export async function parseEml(emlContent: string): Promise<ParsedEmail> {
+// Takes the raw bytes: each MIME part declares its own charset, so decoding the
+// whole file up front would corrupt 8-bit messages that are not UTF-8
+export async function parseEml(emlContent: Buffer): Promise<ParsedEmail> {
     const parsed = await simpleParser(emlContent);
     return {
         subject: parsed.subject || '',

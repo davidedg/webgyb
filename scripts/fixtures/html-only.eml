@@ -1,0 +1,10 @@
+From: Sender <sender@example.org>
+To: smoke@example.com
+Subject: HTML only
+Date: Mon, 05 Jan 2026 10:00:00 +0000
+Message-ID: <html-only@example.org>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+<html><head><style>p{color:red}</style></head><body><h1>Titolo</h1><p>Ciao <b>mondo</b> &amp; perché</p><ul><li>uno</li><li>due</li></ul><a href="https://example.org">link</a></body></html>
