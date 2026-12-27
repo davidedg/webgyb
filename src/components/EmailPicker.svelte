@@ -9,16 +9,18 @@
         to: string;
     }
 
-    let emails: EmailWithMetadata[] = [];
-    let selectedEmail: EmailWithMetadata | null = null;
-    let totalEmails: number = 0;
-    let currentPage: number = 1;
-    let pageSize: number = 30;
-    let pageInput: string = '1';
-    let sortOrder: SortOrder = 'desc';
-    let hoveredRecipients: string | null = null;
-    let mouseX = 0;
-    let mouseY = 0;
+    let emails = $state.raw<EmailWithMetadata[]>([]);
+    let selectedEmail = $state.raw<EmailWithMetadata | null>(null);
+    let totalEmails = $state(0);
+    let currentPage = $state(1);
+    const pageSize = 30;
+    let pageInput = $state('1');
+    let sortOrder = $state<SortOrder>('desc');
+    let hoveredRecipients = $state<string | null>(null);
+    let mouseX = $state(0);
+    let mouseY = $state(0);
+
+    const totalPages = $derived(Math.ceil(totalEmails / pageSize));
 
     onMount(() => {
         // Listen for emails loaded event
@@ -147,9 +149,6 @@
     function handleRecipientLeave() {
         hoveredRecipients = null;
     }
-
-    $: totalPages = Math.ceil(totalEmails / pageSize);
-    $: console.log('EmailPicker: sortOrder changed to:', sortOrder);
 </script>
 
 <div class="email-picker-height h-full overflow-hidden flex flex-col">
@@ -172,12 +171,12 @@
                         </th>
                         <th 
                             class="px-4 py-2 text-left text-xs font-medium text-gray-500 tracking-wider cursor-pointer hover:bg-gray-200 select-none truncate"
-                            on:click={handleDateSort}
+                            onclick={handleDateSort}
                             title="Click to change sort order"
                         >
                             <div class="flex items-center gap-2">
                                 <span>Date</span>
-                                <span class="sort-indicator" class:asc={sortOrder === 'asc'}></span>
+                                <span class={['sort-indicator', { asc: sortOrder === 'asc' }]}></span>
                             </div>
                         </th>
                         <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 tracking-wider truncate">
@@ -194,9 +193,8 @@
                 <tbody class="bg-white divide-y divide-gray-200">
                     {#each emails as email (email.uid)}
                         <tr 
-                            class="hover:bg-gray-100 cursor-pointer transition-colors even:bg-gray-50"
-                            class:!bg-blue-50={selectedEmail?.uid === email.uid}
-                            on:click={() => handleEmailClick(email)}
+                            class={['hover:bg-gray-100 cursor-pointer transition-colors even:bg-gray-50', { '!bg-blue-50': selectedEmail?.uid === email.uid }]}
+                            onclick={() => handleEmailClick(email)}
                         >
                             <td class="px-2 py-1.5 text-center text-xs text-gray-500 relative">
                                 {#if email.labels.length > 1}
@@ -204,8 +202,8 @@
                                         <span 
                                             class="cursor-help"
                                             role="tooltip"
-                                            on:mouseenter={() => handleLabelHover(email.labels)}
-                                            on:mouseleave={handleLabelHoverEnd}
+                                            onmouseenter={() => handleLabelHover(email.labels)}
+                                            onmouseleave={handleLabelHoverEnd}
                                         >{email.labels.length}</span>
                                         <div class="absolute left-full ml-2 top-1/2 -translate-y-1/2 bg-gray-900 text-white text-xs rounded px-2 py-1 whitespace-pre text-left opacity-0 group-hover:opacity-100 transition-opacity z-50 pointer-events-none">
                                             {email.labels.join('\n')}
@@ -217,7 +215,7 @@
                                 {formatDate(email.message_internaldate)}
                             </td>
                             <td class="px-4 py-1.5 text-xs text-gray-900 truncate">
-                                <span class:text-red-600={email.from === '(Sender not available)'}>
+                                <span class={{ 'text-red-600': email.from === '(Sender not available)' }}>
                                     {email.from}
                                 </span>
                             </td>
@@ -225,11 +223,11 @@
                                 {#if email.to}
                                     <div class="truncate"
                                         role="tooltip"
-                                        on:mouseenter={(e) => handleRecipientHover(e, email.to)}
-                                        on:mouseleave={handleRecipientLeave}
-                                        on:mousemove={(e) => { mouseX = e.clientX; mouseY = e.clientY; }}
+                                        onmouseenter={(e) => handleRecipientHover(e, email.to)}
+                                        onmouseleave={handleRecipientLeave}
+                                        onmousemove={(e) => { mouseX = e.clientX; mouseY = e.clientY; }}
                                     >
-                                        <span class:text-red-600={email.to === '(Recipients not available)'}>
+                                        <span class={{ 'text-red-600': email.to === '(Recipients not available)' }}>
                                             {email.to.split(',')[0].trim()}
                                             {#if email.to.includes(',')}
                                                 <span class="cursor-help text-gray-400">...</span>
@@ -247,7 +245,7 @@
                                 {/if}
                             </td>
                             <td class="px-4 py-1.5 text-xs text-gray-900 truncate">
-                                <span class:text-red-600={email.subject === '(Subject not available)'}>
+                                <span class={{ 'text-red-600': email.subject === '(Subject not available)' }}>
                                     {email.subject}
                                 </span>
                             </td>
@@ -273,7 +271,7 @@
                 <button
                     class="relative inline-flex items-center justify-center w-8 px-1 py-1 border border-gray-300 text-xs font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                     disabled={currentPage === 1}
-                    on:click={() => handlePageChange(1)}
+                    onclick={() => handlePageChange(1)}
                     title="First Page"
                 >
                     «
@@ -281,7 +279,7 @@
                 <button
                     class="relative inline-flex items-center justify-center w-8 px-1 py-1 border border-gray-300 text-xs font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                     disabled={currentPage === 1}
-                    on:click={() => handlePageChange(currentPage - 1)}
+                    onclick={() => handlePageChange(currentPage - 1)}
                     title="Previous Page"
                 >
                     ‹
@@ -291,15 +289,15 @@
                     type="text"
                     class="w-12 px-1 py-0.5 text-xs border border-gray-300 rounded-md text-center"
                     value={pageInput}
-                    on:input={handlePageInputChange}
-                    on:keydown={handlePageInputKeyDown}
-                    on:blur={handlePageInputBlur}
+                    oninput={handlePageInputChange}
+                    onkeydown={handlePageInputKeyDown}
+                    onblur={handlePageInputBlur}
                 />
                 <span class="text-xs text-gray-700 whitespace-nowrap">of {totalPages}</span>
                 <button
                     class="relative inline-flex items-center justify-center w-8 px-1 py-1 border border-gray-300 text-xs font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                     disabled={currentPage === totalPages}
-                    on:click={() => handlePageChange(currentPage + 1)}
+                    onclick={() => handlePageChange(currentPage + 1)}
                     title="Next Page"
                 >
                     ›
@@ -307,7 +305,7 @@
                 <button
                     class="relative inline-flex items-center justify-center w-8 px-1 py-1 border border-gray-300 text-xs font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                     disabled={currentPage === totalPages}
-                    on:click={() => handlePageChange(totalPages)}
+                    onclick={() => handlePageChange(totalPages)}
                     title="Last Page"
                 >
                     »
