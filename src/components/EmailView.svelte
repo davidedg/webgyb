@@ -105,30 +105,24 @@
         doc.close();
     }
 
-    function setViewMode(mode: ViewMode) {
+    async function setViewMode(mode: ViewMode) {
         if (mode === 'rendered' && viewMode !== 'rendered') {
             showSafetyDialog = true;
             return;
         }
-        viewMode = mode;
-        if (email?.html) {
-            renderEmailContent();
-        }
+        await applyViewMode(mode);
     }
 
-    function confirmRenderedMode() {
+    async function confirmRenderedMode() {
         showSafetyDialog = false;
-        viewMode = 'rendered';
-        if (email?.html) {
-            // Force iframe reload by removing and recreating it
-            // (it is not mounted yet when coming from the original view)
-            const parent = iframe?.parentNode;
-            if (iframe && parent) {
-                parent.removeChild(iframe);
-                parent.appendChild(iframe);
-            }
-            renderEmailContent();
-        }
+        await applyViewMode('rendered');
+    }
+
+    async function applyViewMode(mode: ViewMode) {
+        viewMode = mode;
+        // Wait for the iframe of the new mode to be mounted before writing into it
+        await tick();
+        renderEmailContent();
     }
 
     function handleHeaderScroll(event: WheelEvent) {
@@ -272,16 +266,19 @@
                 {/if}
             {:else}
                 {#if email.html}
-                    <iframe
-                        bind:this={iframe}
-                        title="Email Content"
-                        class="w-full h-full border-0"
-                        sandbox={viewMode === 'safe' 
-                            ? "allow-same-origin" 
-                            : "allow-same-origin allow-popups allow-downloads"}
-                        onload={renderEmailContent}
-                        onwheel={handleIframeScroll}
-                    ></iframe>
+                    <!-- A new sandbox value only applies to a new iframe -->
+                    {#key viewMode}
+                        <iframe
+                            bind:this={iframe}
+                            title="Email Content"
+                            class="w-full h-full border-0"
+                            sandbox={viewMode === 'safe' 
+                                ? "allow-same-origin" 
+                                : "allow-same-origin allow-popups allow-downloads"}
+                            onload={renderEmailContent}
+                            onwheel={handleIframeScroll}
+                        ></iframe>
+                    {/key}
                 {:else if email.text}
                     <pre class="whitespace-pre-wrap h-full overflow-y-auto">{email.text}</pre>
                 {:else}
