@@ -4,16 +4,16 @@
 
     const appVersion = __APP_VERSION__;
 
-    export let labels: string[] = [];
-    let selectedLabel: string | null = null;
-    let highlightedLabels: Set<string> = new Set();
-    let isCollapsed = false;
-    let systemInfo = {
+    let { labels = [] }: { labels?: string[] } = $props();
+    let selectedLabel = $state<string | null>(null);
+    let highlightedLabels = $state.raw<Set<string>>(new Set());
+    let isCollapsed = $state(false);
+    let systemInfo = $state.raw({
         emailAddress: 'Loading...',
         dbVersion: 'Loading...',
         totalMessages: 0,
         labelCounts: {} as { [label: string]: number }
-    };
+    });
 
     onMount(() => {
         const fetchData = async () => {
@@ -56,19 +56,19 @@
     const specialLabels = ['IMPORTANT', 'UNREAD', 'INBOX', 'SENT'];
     
     // Organize labels into a tree structure
-    $: organizedLabels = labels.reduce((acc, label) => {
+    const organizedLabels = $derived(labels.reduce((acc, label) => {
         if (specialLabels.includes(label)) {
             acc.special.push(label);
         } else {
             acc.regular.push(label);
         }
         return acc;
-    }, { special: [] as string[], regular: [] as string[] });
+    }, { special: [] as string[], regular: [] as string[] }));
 
     // Sort special labels according to predefined order
-    $: sortedSpecialLabels = organizedLabels.special.sort((a, b) => 
+    const sortedSpecialLabels = $derived(organizedLabels.special.toSorted((a, b) => 
         specialLabels.indexOf(a) - specialLabels.indexOf(b)
-    );
+    ));
 
     function handleLabelClick(label: string) {
         console.log('Label clicked:', label);
@@ -115,7 +115,7 @@
 <div class="labels-section">
     <button
         class="toggle-button"
-        on:click={toggleSidebar}
+        onclick={toggleSidebar}
         title={isCollapsed ? "Show labels" : "Hide labels"}
     >
         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -129,10 +129,11 @@
             <div class="mb-4 min-h-[120px]">
                 {#each sortedSpecialLabels as label}
                     <button
-                        class="w-full text-left px-2.5 py-1.5 rounded-lg mb-0.5 hover:bg-gray-200 transition-colors text-sm"
-                        class:bg-blue-100={selectedLabel === label}
-                        class:highlight-label={highlightedLabels.has(label)}
-                        on:click={() => handleLabelClick(label)}
+                        class={['w-full text-left px-2.5 py-1.5 rounded-lg mb-0.5 hover:bg-gray-200 transition-colors text-sm', {
+                            'bg-blue-100': selectedLabel === label,
+                            'highlight-label': highlightedLabels.has(label)
+                        }]}
+                        onclick={() => handleLabelClick(label)}
                     >
                         <div class="flex justify-between items-center">
                             <span>{label}</span>
@@ -146,12 +147,13 @@
 
             <!-- Regular Labels -->
             <div class="grow min-h-[200px] overflow-y-auto">
-                {#each organizedLabels.regular.sort() as label}
+                {#each organizedLabels.regular.toSorted() as label}
                     <button
-                        class="w-full text-left px-2.5 py-1.5 rounded-lg mb-0.5 hover:bg-gray-200 transition-colors text-sm"
-                        class:bg-blue-100={selectedLabel === label}
-                        class:highlight-label={highlightedLabels.has(label)}
-                        on:click={() => handleLabelClick(label)}
+                        class={['w-full text-left px-2.5 py-1.5 rounded-lg mb-0.5 hover:bg-gray-200 transition-colors text-sm', {
+                            'bg-blue-100': selectedLabel === label,
+                            'highlight-label': highlightedLabels.has(label)
+                        }]}
+                        onclick={() => handleLabelClick(label)}
                     >
                         <div class="flex justify-between items-center">
                             <span>{label}</span>
