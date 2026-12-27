@@ -1,9 +1,9 @@
 <script lang="ts">
     import { onMount } from 'svelte';
 
-    let accounts: string[] = [];
-    let selectedAccount: string | null = null;
-    let error: string | null = null;
+    let accounts = $state.raw<string[]>([]);
+    let selectedAccount = $state<string | null>(null);
+    let error = $state<string | null>(null);
 
     onMount(async () => {
         try {
@@ -68,7 +68,7 @@
     <select
         class="appearance-none bg-white border border-gray-300 rounded-md pl-3 pr-8 py-1.5 text-base focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 cursor-pointer"
         value={selectedAccount || ''}
-        on:change={handleAccountChange}
+        onchange={handleAccountChange}
         disabled={accounts.length === 0}
     >
         {#if accounts.length === 0}
