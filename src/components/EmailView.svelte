@@ -4,11 +4,11 @@
     
     type ViewMode = 'safe' | 'original' | 'rendered';
     
-    let email: ParsedEmail | null = null;
-    let originalEml: string = '';
-    let viewMode: ViewMode = 'safe';
-    let iframe: HTMLIFrameElement;
-    let showSafetyDialog = false;
+    let email = $state.raw<ParsedEmail | null>(null);
+    let originalEml = $state('');
+    let viewMode = $state<ViewMode>('safe');
+    let iframe = $state<HTMLIFrameElement>();
+    let showSafetyDialog = $state(false);
 
     onMount(() => {
         const handleEmailLoaded = async (event: CustomEvent) => {
@@ -121,8 +121,9 @@
         viewMode = 'rendered';
         if (email?.html) {
             // Force iframe reload by removing and recreating it
-            const parent = iframe.parentNode;
-            if (parent) {
+            // (it is not mounted yet when coming from the original view)
+            const parent = iframe?.parentNode;
+            if (iframe && parent) {
                 parent.removeChild(iframe);
                 parent.appendChild(iframe);
             }
@@ -201,13 +202,13 @@
             <div class="flex justify-end space-x-4">
                 <button
                     class="px-4 py-2 text-gray-600 hover:text-gray-800"
-                    on:click={() => showSafetyDialog = false}
+                    onclick={() => showSafetyDialog = false}
                 >
                     Cancel
                 </button>
                 <button
                     class="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700"
-                    on:click={confirmRenderedMode}
+                    onclick={confirmRenderedMode}
                 >
                     Show Unsafe Content
                 </button>
@@ -218,14 +219,14 @@
 
 <div class="email-view-height h-full overflow-hidden flex flex-col bg-white">
     {#if email}
-        <div class="border-b border-gray-200 px-4 py-2" on:wheel={handleHeaderScroll}>
+        <div class="border-b border-gray-200 px-4 py-2" onwheel={handleHeaderScroll}>
             <div class="flex justify-between items-start">
                 <div>
-                    <h2 class="text-lg font-semibold mb-1" class:text-red-700={email.subject === '(Subject not available)'}>{email.subject}</h2>
+                    <h2 class={['text-lg font-semibold mb-1', { 'text-red-700': email.subject === '(Subject not available)' }]}>{email.subject}</h2>
                     <div class="text-xs text-gray-600 space-y-0.5">
                         <div>Message ID: <a href={`api/email/${email.uid}/download`} class="text-blue-600 hover:text-blue-800 hover:underline" download>{email.uid}</a></div>
-                        <div>From: <span class:text-red-600={email.from === '(Sender not available)'}>{email.from}</span></div>
-                        <div>To: <span class:text-red-600={email.to === '(Recipients not available)'}>{email.to}</span></div>
+                        <div>From: <span class={{ 'text-red-600': email.from === '(Sender not available)' }}>{email.from}</span></div>
+                        <div>To: <span class={{ 'text-red-600': email.to === '(Recipients not available)' }}>{email.to}</span></div>
                         <div>Date: {email.date.toLocaleString()}</div>
                         {#if email.html || email.text}
                             <div class="flex items-center gap-2">
@@ -234,14 +235,14 @@
                                     <button 
                                         type="button" 
                                         class="px-2 py-1 rounded {viewMode === 'safe' ? 'bg-blue-100 text-blue-800' : 'text-blue-600 hover:text-blue-800'}"
-                                        on:click={() => setViewMode('safe')}
+                                        onclick={() => setViewMode('safe')}
                                     >
                                         Rendered/Safe
                                     </button>
                                     <button 
                                         type="button" 
                                         class="px-2 py-1 rounded {viewMode === 'original' ? 'bg-blue-100 text-blue-800' : 'text-blue-600 hover:text-blue-800'}"
-                                        on:click={() => setViewMode('original')}
+                                        onclick={() => setViewMode('original')}
                                     >
                                         Original
                                     </button>
@@ -250,7 +251,7 @@
                                         class="px-2 py-1 rounded {viewMode === 'rendered' 
                                             ? 'bg-red-100 text-red-800 border border-red-400' 
                                             : 'text-blue-600 hover:text-blue-800'}"
-                                        on:click={() => setViewMode('rendered')}
+                                        onclick={() => setViewMode('rendered')}
                                     >
                                         Rendered
                                     </button>
@@ -278,8 +279,8 @@
                         sandbox={viewMode === 'safe' 
                             ? "allow-same-origin" 
                             : "allow-same-origin allow-popups allow-downloads"}
-                        on:load={renderEmailContent}
-                        on:wheel={handleIframeScroll}
+                        onload={renderEmailContent}
+                        onwheel={handleIframeScroll}
                     ></iframe>
                 {:else if email.text}
                     <pre class="whitespace-pre-wrap h-full overflow-y-auto">{email.text}</pre>
